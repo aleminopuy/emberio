@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,12 +45,13 @@ fun MugArt(
     outline: Color = Color.Black,
     body: Color = Color.White,
     accent: Color = PebbleColors.Rajah,
+    fill: Float = 0f,
 ) {
     Canvas(modifier) {
         val s = min(size.width, size.height)
         // The body's centre (0.40 across the mug's box) at the middle.
         val origin = Offset((size.width - s) / 2 + 0.10f * s, (size.height - s) / 2)
-        drawMug(origin, s, outline, body, if (top == MugTop.Steam) accent else null)
+        drawMug(origin, s, outline, body, if (top == MugTop.Steam) accent else null, fill)
         if (top == MugTop.Sleep) drawSleep(origin, s, accent)
         if (teaBag) drawTeaBag(origin, s, outline, accent)
     }
@@ -88,8 +90,11 @@ private fun DrawScope.drawTeaBag(origin: Offset, s: Float, outline: Color, accen
     drawRoundRect(outline, Offset(tl.x + w * 0.35f, tl.y + w * 0.35f), Size(tag.width - w * 0.7f, tag.height - w * 0.7f), CornerRadius(0.02f * s), style = Stroke(w * 0.7f))
 }
 
-/** The mug in an s-by-s box at [origin]; geometry as MUG_* in store/make_art.py. */
-private fun DrawScope.drawMug(origin: Offset, s: Float, outline: Color, body: Color, steam: Color?) {
+/**
+ * The mug in an s-by-s box at [origin]; geometry as MUG_* in store/make_art.py. [fill] (0 to 1)
+ * fills it with a drink up to that height inside.
+ */
+private fun DrawScope.drawMug(origin: Offset, s: Float, outline: Color, body: Color, steam: Color?, fill: Float = 0f) {
     fun x(f: Float) = origin.x + f * s
     fun y(f: Float) = origin.y + f * s
     val w = 0.075f * s
@@ -107,6 +112,15 @@ private fun DrawScope.drawMug(origin: Offset, s: Float, outline: Color, body: Co
     val r = 0.10f * s
     if (body.alpha > 0f) {
         drawPath(roundRectPath(x(0.14f), y(0.36f), x(0.66f), y(0.94f), 0f, r), body)
+    }
+    if (fill > 0f) {
+        // The drink, with a line for its surface.
+        val inside = roundRectPath(x(0.14f) + w, y(0.36f) + w, x(0.66f) - w, y(0.94f) - w, 0f, r - w)
+        val top = y(0.94f) - w - (0.58f * s - 2 * w) * fill.coerceIn(0f, 1f)
+        clipPath(inside) {
+            drawRect(PebbleColors.Drink, Offset(x(0.14f), top), Size(0.52f * s, y(0.94f) - top))
+        }
+        if (fill < 0.97f) drawLine(outline, Offset(x(0.14f) + w, top), Offset(x(0.66f) - w, top), w * 0.55f)
     }
     drawPath(roundRectPath(x(0.14f) + w / 2, y(0.36f) + w / 2, x(0.66f) - w / 2, y(0.94f) - w / 2, 0f, r - w / 2), outline, style = Stroke(w))
     if (steam != null) {

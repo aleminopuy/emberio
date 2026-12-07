@@ -110,6 +110,7 @@ fun MenuRow(
     glyph: Glyph? = null,
     glyphLevel: Float = 0.6f,
     trailing: Trailing = Trailing.None,
+    tile: Color = TileColors.Temperature,
     highlighted: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
@@ -150,7 +151,7 @@ fun MenuRow(
     ) {
         if (glyph != null) {
             // On a coral row the tile turns Rajah, so it still stands out.
-            GlyphTile(glyph, tile = if (lit) PebbleColors.Rajah else if (!enabled) PebbleColors.LightGray else PebbleColors.Coral, level = glyphLevel)
+            GlyphTile(glyph, tile = if (lit) PebbleColors.Rajah else if (!enabled) PebbleColors.LightGray else tile, level = glyphLevel)
             Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {

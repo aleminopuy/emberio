@@ -16,7 +16,7 @@ object SampleScreens {
     private val paired = Settings(mugAddress = "AA:BB:CC:DD:EE:FF", mugName = "Ember Mug 2", mugModel = MugModel.MUG_2_10OZ)
     private val watch = listOf(WatchInfo("Pebble Time 2", emberioOpen = true))
 
-    private fun live(liquid: LiquidState, tempC: Double, targetC: Double, battery: Int, minutes: Int?, charging: Boolean = false) = ScreenModel(
+    private fun live(liquid: LiquidState, tempC: Double, targetC: Double, battery: Int, minutes: Int?, level: Int, charging: Boolean = false) = ScreenModel(
         state = AppState(
             link = LinkStatus.CONNECTED,
             readings = MugReadings(
@@ -25,6 +25,7 @@ object SampleScreens {
                 targetTempC = targetC,
                 mugUnit = TempUnit.FAHRENHEIT,
                 liquidState = liquid,
+                liquidLevel = level,
                 batteryPercent = battery,
                 charging = charging,
                 firmware = "1.2.81",
@@ -35,10 +36,10 @@ object SampleScreens {
         watches = watch,
     )
 
-    val heating = live(LiquidState.HEATING, 53.6, 60.0, 72, 58)
-    val perfect = live(LiquidState.PERFECT, 57.2, 57.2, 46, 37)
-    val cooling = live(LiquidState.COOLING, 63.0, 57.2, 88, 71)
-    val charging = live(LiquidState.STANDBY, 21.0, 0.0, 64, 34, charging = true)
+    val heating = live(LiquidState.HEATING, 53.6, 60.0, 72, 58, level = 93)
+    val perfect = live(LiquidState.PERFECT, 57.2, 57.2, 46, 37, level = 50)
+    val cooling = live(LiquidState.COOLING, 63.0, 57.2, 88, 71, level = 76)
+    val charging = live(LiquidState.EMPTY, 21.0, 0.0, 64, 34, level = 0, charging = true)
     val searching = ScreenModel(
         state = heating.state.copy(link = LinkStatus.SEARCHING, updatedAtMs = 1_796_558_520_000),
         watches = watch,

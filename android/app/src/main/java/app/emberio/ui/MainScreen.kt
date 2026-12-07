@@ -64,11 +64,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.emberio.AppState
 import app.emberio.BuildConfig
 import app.emberio.LinkStatus
+import app.emberio.MugReadings
 import app.emberio.MugRepository
 import app.emberio.Permissions
 import app.emberio.TempFormat
 import app.emberio.UnitPref
 import app.emberio.ember.FoundMug
+import app.emberio.ember.LiquidState
 import app.emberio.ember.MugScanner
 import app.emberio.ember.TempUnit
 import app.emberio.ember.fahrenheitToCelsius
@@ -316,7 +318,7 @@ fun EmberioScreen(model: ScreenModel, actions: ScreenActions) {
         )
         OpenDialog.Forget -> PebbleDialog("Forget ${state.displayName}?", onDismiss = { dialog = null }) {
             TextBlock("Emberio will disconnect from it and stop sending its readings to your watch.")
-            MenuRow("Forget", glyph = Glyph.Trash, onClick = { dialog = null; actions.forget() })
+            MenuRow("Forget", glyph = Glyph.Trash, tile = TileColors.Settings, onClick = { dialog = null; actions.forget() })
             MenuRow("Cancel", onClick = { dialog = null })
         }
         null -> Unit
@@ -454,13 +456,34 @@ private fun Readings(model: ScreenModel, fg: Color) {
         softWrap = false,
     )
     targetLine(state, model.pendingTargetC)?.let { Text(it, style = PebbleType.Line, color = fg, textAlign = TextAlign.Center) }
-    r.batteryPercent?.let { pct ->
+    val step = drinkStep(r)
+    if (step != null || r.batteryPercent != null) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BatteryArt(pct, r.charging == true, fg, stateColor(state), Modifier.width(36.dp).height(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("$pct%", style = PebbleType.Line, color = fg)
+            if (step != null) {
+                val hot = !r.heaterOff && (r.liquidState == LiquidState.HEATING || r.liquidState == LiquidState.PERFECT)
+                // The icon's black outline and white body, except on the darkest screens (heater
+                // off, offline), where a white outline shows up better.
+                val darkScreen = stateColor(state).luminance() < 0.1f
+                MugArt(
+                    Modifier.size(46.dp),
+                    top = if (hot && step > 0) MugTop.Steam else MugTop.None,
+                    outline = if (darkScreen) Color.White else Color.Black,
+                    body = if (darkScreen) Color.Transparent else Color.White,
+                    fill = DRINK_FILL[step],
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(DRINK_LABELS[step], style = PebbleType.Line, color = fg)
+            }
+            r.batteryPercent?.let { pct ->
+                if (step != null) Spacer(Modifier.width(20.dp))
+                BatteryArt(pct, r.charging == true, fg, stateColor(state), Modifier.width(36.dp).height(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("$pct%", style = PebbleType.Line, color = fg)
+            }
         }
+    }
+    r.batteryPercent?.let { pct ->
         val detail = state.minutesLeft?.let { m ->
             when {
                 r.charging == true && pct >= 100 -> "Fully charged"
@@ -481,6 +504,25 @@ private fun Readings(model: ScreenModel, fg: Color) {
     }
 }
 
+/**
+ * How full the mug is, in the steps its rough level sensor can tell apart: 0 empty to 4 full.
+ * Null while unknown.
+ */
+private fun drinkStep(r: MugReadings): Int? {
+    if (r.liquidState == LiquidState.EMPTY) return 0
+    val level = r.liquidLevel ?: return null
+    return when {
+        level < 10 -> 0
+        level < 35 -> 1
+        level < 65 -> 2
+        level < 90 -> 3
+        else -> 4
+    }
+}
+
+private val DRINK_LABELS = listOf("Empty", "A little left", "Half full", "Mostly full", "Full")
+private val DRINK_FILL = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+
 /** The watch's line under the temperature: "Heating to 140°F", "Holding 135°F", "Set to 136°F". */
 private fun targetLine(state: AppState, pendingC: Double?): String? {
     val unit = state.displayUnit()
@@ -489,9 +531,9 @@ private fun targetLine(state: AppState, pendingC: Double?): String? {
     if (target <= 0) return "Heater off"
     val t = TempFormat.format(target, unit)
     return when (state.readings.liquidState) {
-        app.emberio.ember.LiquidState.HEATING -> "Heating to $t"
-        app.emberio.ember.LiquidState.COOLING -> "Cooling to $t"
-        app.emberio.ember.LiquidState.PERFECT -> "Holding $t"
+        LiquidState.HEATING -> "Heating to $t"
+        LiquidState.COOLING -> "Cooling to $t"
+        LiquidState.PERFECT -> "Holding $t"
         else -> "Target $t"
     }
 }
@@ -508,6 +550,7 @@ private fun Notices(model: ScreenModel, actions: ScreenActions) {
                 "Allow Bluetooth and notifications",
                 "Bluetooth reaches your mug. Notifications carry alerts to your Pebble.",
                 glyph = Glyph.Bluetooth,
+                tile = TileColors.Settings,
                 highlighted = true,
                 onClick = actions.allowPermissions,
             )
@@ -518,6 +561,7 @@ private fun Notices(model: ScreenModel, actions: ScreenActions) {
                 "Let Emberio run in the background, so alerts don't stop. It uses very little battery.",
                 glyph = Glyph.Battery,
                 glyphLevel = 1f,
+                tile = TileColors.Settings,
                 highlighted = !model.needsPermissions,
                 onClick = actions.allowBackground,
             )
@@ -605,12 +649,14 @@ private fun AlertsSection(state: AppState, actions: ScreenActions, pickLowBatter
             if (s.lowBatteryAlert == 0) "Off" else "At ${s.lowBatteryAlert}%",
             glyph = Glyph.Battery,
             glyphLevel = 0.25f,
+            tile = TileColors.Alerts,
             onClick = pickLowBattery,
         )
         MenuRow(
             "Drink ready",
             if (s.readyAlert) "When it reaches your temperature" else "Off",
             glyph = Glyph.Bell,
+            tile = TileColors.Alerts,
             trailing = Trailing.Check(s.readyAlert),
             onClick = { actions.setReadyAlert(!s.readyAlert) },
         )
@@ -626,7 +672,7 @@ private fun DisplaySection(state: AppState, pickUnits: () -> Unit) {
     }
     Column {
         SectionHeader("Display")
-        MenuRow("Units", subtitle, glyph = Glyph.Thermometer, onClick = pickUnits)
+        MenuRow("Units", subtitle, glyph = Glyph.Thermometer, tile = TileColors.Settings, onClick = pickUnits)
     }
 }
 
@@ -639,20 +685,23 @@ private fun PebbleSection(model: ScreenModel, actions: ScreenActions) {
                 "Original Pebble app",
                 if (model.classicOpen) "Emberio is open on your watch" else "Install emberio.pbw from it, then open Emberio on your watch",
                 glyph = Glyph.Watch,
+                tile = TileColors.Watch,
             )
             model.watches.isEmpty() -> MenuRow(
                 "No watch connected",
                 "Open the Pebble app, and install Emberio from its appstore",
                 glyph = Glyph.Watch,
+                tile = TileColors.Watch,
             )
             else -> model.watches.forEach { watch ->
-                MenuRow(watch.name, if (watch.emberioOpen) "Emberio is open" else "Connected", glyph = Glyph.Watch)
+                MenuRow(watch.name, if (watch.emberioOpen) "Emberio is open" else "Connected", glyph = Glyph.Watch, tile = TileColors.Watch)
             }
         }
         if (model.usingClassic || model.watches.isNotEmpty()) {
             MenuRow(
                 "Open Emberio on watch",
                 glyph = Glyph.Launch,
+                tile = TileColors.Watch,
                 trailing = if (model.openingOnWatch) Trailing.Busy else Trailing.None,
                 enabled = !model.openingOnWatch,
                 onClick = actions.openOnWatch,
@@ -670,6 +719,7 @@ private fun WatchfaceSection() {
             "Plugin-aware watchfaces can show your drink's temperature, battery and time left. " +
                 "In the Pebble app: Settings → Plugins → Complications.",
             glyph = Glyph.Face,
+            tile = TileColors.Watch,
         )
     }
 }
@@ -680,8 +730,8 @@ private fun MugSection(state: AppState, confirmForget: () -> Unit) {
     val details = listOfNotNull(model.takeIf { it != state.displayName }, state.readings.firmware?.let { "firmware $it" })
     Column {
         SectionHeader("Mug")
-        MenuRow(state.displayName, details.joinToString(" · ").ifEmpty { null }, glyph = Glyph.Mug)
-        MenuRow("Forget this mug", "Disconnect, and stop sending readings to your watch", glyph = Glyph.Trash, onClick = confirmForget)
+        MenuRow(state.displayName, details.joinToString(" · ").ifEmpty { null }, glyph = Glyph.Mug, tile = TileColors.Settings)
+        MenuRow("Forget this mug", "Disconnect, and stop sending readings to your watch", glyph = Glyph.Trash, tile = TileColors.Settings, onClick = confirmForget)
     }
 }
 
@@ -689,6 +739,6 @@ private fun MugSection(state: AppState, confirmForget: () -> Unit) {
 private fun AboutSection(model: ScreenModel, actions: ScreenActions) {
     Column {
         SectionHeader("About")
-        MenuRow("Emberio ${model.version}", "Unofficial and open source. Help on GitHub.", glyph = Glyph.Info, onClick = actions.openWebsite)
+        MenuRow("Emberio ${model.version}", "Unofficial and open source. Help on GitHub.", glyph = Glyph.Info, tile = TileColors.Settings, onClick = actions.openWebsite)
     }
 }

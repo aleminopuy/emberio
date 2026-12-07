@@ -48,6 +48,27 @@ object PebbleColors {
 
     /** Light Gray. */
     val LightGray = Color(0xFFABABAB)
+
+    /** Windsor Tan: the drink in the mug drawings. */
+    val Drink = Color(0xFF9D5B4D)
+}
+
+/**
+ * Menu tiles take a colour by what their section is about, one colour per section. None is a
+ * mug-state colour (blue, green, navy), so a tile never looks like the mug cooling or full.
+ */
+object TileColors {
+    /** Temperature: the icon's coral. */
+    val Temperature = PebbleColors.Coral
+
+    /** Alerts: a golden yellow. */
+    val Alerts = Color(0xFFF2C14E)
+
+    /** The watch and watchface: Lavender Indigo, as a Pebble screen shows it. */
+    val Watch = Color(0xFF9587D5)
+
+    /** Settings and the mug's details: Light Gray. */
+    val Settings = PebbleColors.LightGray
 }
 
 /** The screen's colour for what the mug is doing, as on the watch. */
