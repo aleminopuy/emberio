@@ -94,6 +94,34 @@ void ui_draw_mug(GContext *ctx, GRect box, GColor stroke, GColor liquid, int fil
   graphics_draw_round_rect(ctx, body, stroke_w + 2);
 }
 
+void ui_draw_mug_glyph(GContext *ctx, GRect box, GColor stroke, int step) {
+  int16_t w = box.size.w >= 18 ? 2 : 1;  // the battery glyph's line weight
+  int16_t body_w = box.size.w * 7 / 10;
+  GRect body = GRect(box.origin.x, box.origin.y, body_w, box.size.h);
+  GRect handle = GRect(box.origin.x + body_w - w - 2, box.origin.y + box.size.h / 5,
+                       box.size.w - body_w + w + 2, box.size.h * 9 / 20);
+
+  graphics_context_set_stroke_width(ctx, w);
+  graphics_context_set_stroke_color(ctx, stroke);
+  graphics_draw_round_rect(ctx, handle, handle.size.h / 3);
+  // The body covers the handle's inner end.
+  graphics_context_set_fill_color(ctx, ui_state_color());
+  graphics_fill_rect(ctx, body, 2, GCornersBottom);
+
+  if (step > 0) {
+    int16_t inner_h = body.size.h - (w + 1) * 2;
+    int16_t liquid_h = inner_h * (step > 4 ? 4 : step) / 4;
+    graphics_context_set_fill_color(ctx, stroke);
+    graphics_fill_rect(ctx,
+                       GRect(body.origin.x + w + 1, body.origin.y + w + 1 + inner_h - liquid_h,
+                             body.size.w - (w + 1) * 2, liquid_h),
+                       0, GCornerNone);
+  }
+  graphics_context_set_stroke_color(ctx, stroke);
+  graphics_draw_round_rect(ctx, body, 2);
+  graphics_context_set_stroke_width(ctx, 1);
+}
+
 void ui_draw_battery(GContext *ctx, GRect box, GColor stroke, int percent, bool charging) {
   int16_t nub_w = box.size.w >= 26 ? 3 : 2;
   GRect body = GRect(box.origin.x, box.origin.y, box.size.w - nub_w, box.size.h);

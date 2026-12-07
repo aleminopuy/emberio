@@ -20,6 +20,9 @@ GFont ui_font_hint(void);         // wrapped hints
 void ui_draw_mug(GContext *ctx, GRect box, GColor stroke, GColor liquid, int fill_percent);
 // A horizontal battery glyph with `percent` filled.
 void ui_draw_battery(GContext *ctx, GRect box, GColor stroke, int percent, bool charging);
+
+// A small mug, outlined like the battery glyph, filled to step (0 empty to 4 full).
+void ui_draw_mug_glyph(GContext *ctx, GRect box, GColor stroke, int step);
 // Text centered in `box`; returns the height it took.
 int16_t ui_draw_text(GContext *ctx, const char *text, GFont font, GRect box, GTextAlignment align,
                      GColor color);

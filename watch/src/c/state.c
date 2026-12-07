@@ -16,6 +16,7 @@ static void prv_defaults(void) {
   s_state.link = LinkUnknown;
   s_state.unit = UnitFahrenheit;
   s_state.battery = BATTERY_UNKNOWN;
+  s_state.level = LEVEL_UNKNOWN;
   s_state.alert_battery = 20;
   s_state.alert_ready = 1;
   s_state.unit_pref = UnitPrefMug;
@@ -52,6 +53,21 @@ bool state_is_live(void) {
 
 bool state_has_readings(void) {
   return s_state.updated != 0 && s_state.cur_temp != TEMP_UNKNOWN;
+}
+
+int state_drink_step(void) {
+  if (s_state.liquid == LiquidEmpty) {
+    return 0;
+  }
+  if (s_state.level == LEVEL_UNKNOWN) {
+    return -1;
+  }
+  int level = s_state.level;
+  if (level < 10) return 0;
+  if (level < 35) return 1;
+  if (level < 65) return 2;
+  if (level < 90) return 3;
+  return 4;
 }
 
 int16_t state_temp_min(void) {

@@ -218,9 +218,19 @@ static void prv_draw_battery_row(GContext *ctx, GRect box, GColor fg) {
   int16_t glyph_w = UI_LARGE ? 30 : 22;
   int16_t glyph_h = UI_LARGE ? 15 : 11;
   int16_t gap = 5;
-  int16_t total = glyph_w + gap + text_size.w;
+  // How full the mug is, as a small mug before the battery, when the phone has said.
+  int step = state_drink_step();
+  int16_t mug_w = UI_LARGE ? 20 : 15;
+  int16_t mug_h = UI_LARGE ? 19 : 14;
+  int16_t mug_gap = UI_LARGE ? 12 : 8;
+  int16_t total = glyph_w + gap + text_size.w + (step >= 0 ? mug_w + mug_gap : 0);
   int16_t x = box.origin.x + (box.size.w - total) / 2;
   int16_t glyph_y = box.origin.y + (box.size.h - glyph_h) / 2 + (UI_LARGE ? 3 : 2);
+  if (step >= 0) {
+    int16_t mug_y = glyph_y + glyph_h - mug_h + 1;
+    ui_draw_mug_glyph(ctx, GRect(x, mug_y, mug_w, mug_h), fg, step);
+    x += mug_w + mug_gap;
+  }
   ui_draw_battery(ctx, GRect(x, glyph_y, glyph_w, glyph_h), fg,
                   s->battery == BATTERY_UNKNOWN ? -1 : s->battery, s->charging);
   graphics_context_set_text_color(ctx, fg);

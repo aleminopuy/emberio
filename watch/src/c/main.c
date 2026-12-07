@@ -25,6 +25,7 @@ static void prv_load_demo(void) {
   switch (EMBERIO_DEMO) {
     case 1:  // heating up a fresh pour
       s->liquid = LiquidHeating;
+      s->level = 95;
       s->cur_temp = 1284;
       s->target_temp = 1400;
       s->battery = 72;
@@ -33,6 +34,7 @@ static void prv_load_demo(void) {
       break;
     case 2:  // at temperature
       s->liquid = LiquidPerfect;
+      s->level = 55;
       s->cur_temp = 1351;
       s->target_temp = 1350;
       s->battery = 46;
@@ -53,6 +55,7 @@ static void prv_load_demo(void) {
     case 4:  // lost the mug: last known readings
       s->link = LinkSearching;
       s->liquid = LiquidCooling;
+      s->level = 25;
       s->cur_temp = 1372;
       s->target_temp = 1350;
       s->battery = 18;
