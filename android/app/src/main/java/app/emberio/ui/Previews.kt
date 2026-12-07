@@ -39,7 +39,10 @@ object SampleScreens {
     val perfect = live(LiquidState.PERFECT, 57.2, 57.2, 46, 37)
     val cooling = live(LiquidState.COOLING, 63.0, 57.2, 88, 71)
     val charging = live(LiquidState.STANDBY, 21.0, 0.0, 64, 34, charging = true)
-    val searching = ScreenModel(state = AppState(link = LinkStatus.SEARCHING, settings = paired), watches = watch)
+    val searching = ScreenModel(
+        state = heating.state.copy(link = LinkStatus.SEARCHING, updatedAtMs = 1_796_558_520_000),
+        watches = watch,
+    )
     val newUser = ScreenModel(
         state = AppState(link = LinkStatus.NO_MUG),
         needsPermissions = true,
@@ -71,6 +74,13 @@ private fun PerfectDarkPreview() = EmberioTheme(dark = true) { EmberioScreen(Sam
 @Preview(name = "Searching", widthDp = 400, heightDp = 860)
 @Composable
 private fun SearchingPreview() = EmberioTheme(dark = false) { EmberioScreen(SampleScreens.searching, ScreenActions()) }
+
+@Preview(name = "Presets from …", widthDp = 400, heightDp = 860)
+@Composable
+private fun PresetsPreview() = EmberioTheme(dark = false) {
+    EmberioScreen(SampleScreens.heating, ScreenActions())
+    PebbleDialog("Temperature", onDismiss = {}) { TemperatureRows(SampleScreens.heating, ScreenActions()) }
+}
 
 @Preview(name = "New user", widthDp = 400, heightDp = 860)
 @Composable

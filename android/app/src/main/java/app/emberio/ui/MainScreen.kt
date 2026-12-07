@@ -1,13 +1,23 @@
 package app.emberio.ui
 
 import android.annotation.SuppressLint
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import java.util.Date
+import android.text.format.DateFormat
 import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -245,7 +255,7 @@ fun MainScreen(repository: MugRepository) {
     EmberioScreen(model, actions)
 }
 
-private enum class OpenDialog { LowBattery, Units, Forget }
+private enum class OpenDialog { Presets, LowBattery, Units, Forget }
 
 /**
  * The screen: the mug on top as the watch shows it (state colour, big temperature, black action
@@ -256,15 +266,14 @@ fun EmberioScreen(model: ScreenModel, actions: ScreenActions) {
     val c = LocalEmberioColors.current
     val state = model.state
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<OpenDialog?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.paper)) {
         // On a short screen (a phone on its side) the top scrolls away with the list.
         val heroFixed = maxHeight >= 560.dp
         val notices = model.needsPermissions || model.askBackground
-        val temperatureIndex = (if (heroFixed) 0 else 1) + (if (notices) 1 else 0)
-        val onMore: () -> Unit = { scope.launch { listState.animateScrollToItem(temperatureIndex) } }
+        // "…" opens the presets, as Select does on the watch.
+        val onMore: () -> Unit = { dialog = OpenDialog.Presets }
 
         Column(Modifier.fillMaxSize()) {
             if (heroFixed) Hero(model, actions, onMore)
@@ -288,6 +297,9 @@ fun EmberioScreen(model: ScreenModel, actions: ScreenActions) {
     }
 
     when (dialog) {
+        OpenDialog.Presets -> PebbleDialog("Temperature", onDismiss = { dialog = null }) {
+            TemperatureRows(model, actions, onDone = { dialog = null })
+        }
         OpenDialog.LowBattery -> ChoiceDialog(
             title = "Low battery alert",
             options = BATTERY_THRESHOLDS.map { it to if (it == 0) "Off" else "At $it%" },
@@ -339,21 +351,58 @@ private fun Hero(model: ScreenModel, actions: ScreenActions, onMore: () -> Unit)
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ActionButton(ActionIcon.Plus, "Warmer") { actions.nudgeTarget(true) }
-                ActionButton(ActionIcon.More, "Presets and settings", onMore)
-                ActionButton(ActionIcon.Minus, "Cooler") { actions.nudgeTarget(false) }
+                ActionButton(ActionIcon.Plus, "Warmer", repeat = true) { actions.nudgeTarget(true) }
+                ActionButton(ActionIcon.More, "Presets", repeat = false, onStep = onMore)
+                ActionButton(ActionIcon.Minus, "Cooler", repeat = true) { actions.nudgeTarget(false) }
             }
         }
     }
 }
 
+/**
+ * An action bar button. It lights up grey while held; with [repeat] it steps at once and keeps
+ * stepping while held (hold to go faster, as on the watch), with a light tick each step.
+ */
 @Composable
-private fun ActionButton(icon: ActionIcon, description: String, onClick: () -> Unit) {
+private fun ActionButton(icon: ActionIcon, description: String, repeat: Boolean, onStep: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var pressed by remember { mutableStateOf(false) }
+    val step by rememberUpdatedState(onStep)
     Box(
         Modifier
             .size(64.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
+            .background(if (pressed) PebbleColors.Offline else Color.Transparent, RoundedCornerShape(14.dp))
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+                onClick { step(); true }
+            }
+            .pointerInput(repeat) {
+                detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        val repeater = if (repeat) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            step()
+                            scope.launch {
+                                delay(450)
+                                while (true) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    step()
+                                    delay(110)
+                                }
+                            }
+                        } else {
+                            null
+                        }
+                        val released = tryAwaitRelease()
+                        repeater?.cancel()
+                        pressed = false
+                        if (!repeat && released) step()
+                    },
+                )
+            },
         contentAlignment = Alignment.Center,
     ) { ActionBarIcon(icon, Color.White, 26.dp) }
 }
@@ -368,18 +417,25 @@ private fun Welcome(fg: Color) {
 
 @Composable
 private fun Offline(state: AppState, fg: Color) {
+    val context = LocalContext.current
     val (title, hint) = when (state.link) {
-        LinkStatus.SEARCHING -> "SEARCHING" to "Looking for your mug. Pick it up to wake it."
+        LinkStatus.SEARCHING -> "ASLEEP" to "Pick up your mug to wake it."
         LinkStatus.BLUETOOTH_OFF -> "BLUETOOTH OFF" to "Turn on Bluetooth to reach your mug."
         LinkStatus.NEEDS_SETUP -> "SETUP NEEDED" to "Allow Bluetooth so Emberio can reach your mug."
         else -> "CONNECTING" to "Talking to your mug…"
     }
-    MugArt(Modifier.size(112.dp), steam = null)
-    Spacer(Modifier.height(12.dp))
-    Text(state.displayName, style = PebbleType.Small, color = fg)
+    // Asleep, the mug shows z's where the steam would be.
+    MugArt(Modifier.size(112.dp), top = if (state.link == LinkStatus.SEARCHING) MugTop.Sleep else MugTop.None)
+    Spacer(Modifier.height(10.dp))
     Text(title, style = PebbleType.Label, color = fg)
+    Text(state.displayName, style = PebbleType.Line, color = fg)
+    val last = state.readings.currentTempC
+    if (last != null && state.updatedAtMs > 0) {
+        val at = DateFormat.getTimeFormat(context).format(Date(state.updatedAtMs))
+        Text("Last reading ${TempFormat.format(last, state.displayUnit())} at $at", style = PebbleType.Small, color = fg, textAlign = TextAlign.Center)
+    }
     Spacer(Modifier.height(4.dp))
-    Text(hint, style = PebbleType.Line, color = fg, textAlign = TextAlign.Center)
+    Text(hint, style = PebbleType.Small, color = fg, textAlign = TextAlign.Center)
 }
 
 @Composable
@@ -389,11 +445,13 @@ private fun Readings(model: ScreenModel, fg: Color) {
     val unit = state.displayUnit()
     val label = if (r.heaterOff) "HEATER OFF" else r.liquidState?.label?.uppercase() ?: ""
     Text(label, style = PebbleType.Label, color = fg)
+    val big = with(LocalDensity.current) { 96.dp.toSp() }
     Text(
         r.currentTempC?.let { TempFormat.format(it, unit, withUnit = false) } ?: "--",
-        style = PebbleType.Big,
+        style = PebbleType.Big.copy(fontSize = big, lineHeight = big),
         color = fg,
         maxLines = 1,
+        softWrap = false,
     )
     targetLine(state, model.pendingTargetC)?.let { Text(it, style = PebbleType.Line, color = fg, textAlign = TextAlign.Center) }
     r.batteryPercent?.let { pct ->
@@ -500,11 +558,19 @@ private fun PairSection(model: ScreenModel, actions: ScreenActions) {
 
 @Composable
 private fun TemperatureSection(model: ScreenModel, actions: ScreenActions) {
+    Column {
+        SectionHeader("Temperature")
+        TemperatureRows(model, actions)
+    }
+}
+
+/** Latte, Coffee, Tea and the heater, as the watch's Temperature menu. */
+@Composable
+internal fun TemperatureRows(model: ScreenModel, actions: ScreenActions, onDone: () -> Unit = {}) {
     val state = model.state
     val r = state.readings
     val unit = state.displayUnit()
     Column {
-        SectionHeader("Temperature")
         PRESETS.forEach { preset ->
             val celsius = if (unit == TempUnit.FAHRENHEIT) fahrenheitToCelsius(preset.fahrenheit) else preset.celsius
             val chosen = !r.heaterOff && abs((r.targetTempC ?: 0.0) - celsius) < 0.3
@@ -513,13 +579,18 @@ private fun TemperatureSection(model: ScreenModel, actions: ScreenActions) {
                 TempFormat.format(celsius, unit),
                 glyph = preset.glyph,
                 trailing = Trailing.Radio(chosen),
-                onClick = { actions.setTarget(celsius) },
+                onClick = { actions.setTarget(celsius); onDone() },
             )
         }
         if (r.heaterOff) {
-            MenuRow("Heater on", "Back to ${TempFormat.format(state.settings.lastTargetC, unit)}", glyph = Glyph.Power, onClick = actions.heaterOn)
+            MenuRow(
+                "Heater on",
+                "Back to ${TempFormat.format(state.settings.lastTargetC, unit)}",
+                glyph = Glyph.Power,
+                onClick = { actions.heaterOn(); onDone() },
+            )
         } else {
-            MenuRow("Heater off", "Let it cool, save battery", glyph = Glyph.Power, onClick = actions.heaterOff)
+            MenuRow("Heater off", "Let it cool, save battery", glyph = Glyph.Power, onClick = { actions.heaterOff(); onDone() })
         }
     }
 }

@@ -28,18 +28,64 @@ import kotlin.math.sin
 // Drawings in the app icon's style: bold black outlines, white fills, Rajah steam. The mug is the
 // icon's own (the same shape store/make_art.py draws), so the app and its icon match.
 
-/** The icon's mug, filling the largest square that fits. */
+/** What rises from the mug. */
+enum class MugTop { Steam, Sleep, None }
+
+/**
+ * The icon's mug, filling the largest square that fits, with its body centred and the handle off
+ * to the right, as on the icon. [top] is steam, or z's while it sleeps; [teaBag] hangs a tea bag's
+ * tag over the rim.
+ */
 @Composable
 fun MugArt(
     modifier: Modifier = Modifier,
+    top: MugTop = MugTop.Steam,
+    teaBag: Boolean = false,
     outline: Color = Color.Black,
     body: Color = Color.White,
-    steam: Color? = PebbleColors.Rajah,
+    accent: Color = PebbleColors.Rajah,
 ) {
     Canvas(modifier) {
         val s = min(size.width, size.height)
-        drawMug(Offset((size.width - s) / 2, (size.height - s) / 2), s, outline, body, steam)
+        // The body's centre (0.40 across the mug's box) at the middle.
+        val origin = Offset((size.width - s) / 2 + 0.10f * s, (size.height - s) / 2)
+        drawMug(origin, s, outline, body, if (top == MugTop.Steam) accent else null)
+        if (top == MugTop.Sleep) drawSleep(origin, s, accent)
+        if (teaBag) drawTeaBag(origin, s, outline, accent)
     }
+}
+
+/** Two z's rising from the mug, where the steam would be. */
+private fun DrawScope.drawSleep(origin: Offset, s: Float, color: Color) {
+    val w = 0.075f * s
+    fun z(cx: Float, cy: Float, size: Float) {
+        val h = size / 2
+        val path = Path().apply {
+            moveTo(origin.x + (cx - h) * s, origin.y + (cy - h) * s)
+            lineTo(origin.x + (cx + h) * s, origin.y + (cy - h) * s)
+            lineTo(origin.x + (cx - h) * s, origin.y + (cy + h) * s)
+            lineTo(origin.x + (cx + h) * s, origin.y + (cy + h) * s)
+        }
+        drawPath(path, color, style = Stroke(w * 0.75f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+    z(0.27f, 0.26f, 0.10f)
+    z(0.50f, 0.10f, 0.14f)
+}
+
+/** A tea bag's string over the mug's left rim, its tag hanging outside. */
+private fun DrawScope.drawTeaBag(origin: Offset, s: Float, outline: Color, accent: Color) {
+    val w = 0.075f * s
+    fun o(fx: Float, fy: Float) = Offset(origin.x + fx * s, origin.y + fy * s)
+    val string = Path().apply {
+        moveTo(o(0.30f, 0.62f).x, o(0.30f, 0.62f).y)
+        lineTo(o(0.30f, 0.40f).x, o(0.30f, 0.40f).y)
+        cubicTo(o(0.30f, 0.26f).x, o(0.30f, 0.26f).y, o(0.12f, 0.24f).x, o(0.12f, 0.24f).y, o(0.08f, 0.44f).x, o(0.08f, 0.44f).y)
+    }
+    drawPath(string, outline, style = Stroke(w * 0.7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val tl = o(-0.03f, 0.44f)
+    val tag = Size(0.22f * s, 0.24f * s)
+    drawRoundRect(accent, tl, tag, CornerRadius(0.02f * s))
+    drawRoundRect(outline, Offset(tl.x + w * 0.35f, tl.y + w * 0.35f), Size(tag.width - w * 0.7f, tag.height - w * 0.7f), CornerRadius(0.02f * s), style = Stroke(w * 0.7f))
 }
 
 /** The mug in an s-by-s box at [origin]; geometry as MUG_* in store/make_art.py. */
@@ -131,7 +177,12 @@ fun GlyphTile(glyph: Glyph, tile: Color = PebbleColors.Coral, level: Float = 0.6
         Modifier.size(size).background(tile, RoundedCornerShape(size * 0.24f)),
         contentAlignment = Alignment.Center,
     ) {
-        GlyphIcon(glyph, Color.Black, size * 0.68f, level, fill = Color.White, accent = PebbleColors.Rajah)
+        when (glyph) {
+            // The mugs are the icon's own: the Coffee tile is the app icon in small.
+            Glyph.Coffee, Glyph.Mug -> MugArt(Modifier.size(size * 0.86f))
+            Glyph.Tea -> MugArt(Modifier.size(size * 0.86f), top = MugTop.None, teaBag = true)
+            else -> GlyphIcon(glyph, Color.Black, size * 0.68f, level, fill = Color.White, accent = PebbleColors.Rajah)
+        }
     }
 }
 
@@ -245,10 +296,9 @@ fun GlyphIcon(glyph: Glyph, color: Color, size: Dp = 28.dp, level: Float = 0.6f,
                 drawLine(color, p(13.5f, 10f), p(13.5f, 17f), w, StrokeCap.Round)
             }
             Glyph.Bluetooth -> {
-                if (fill != null) {
-                    shape(rr(4f, 1.5f, 20f, 22.5f, 8f))
-                }
-                drawPath(path { m(7.5f, 8f); l(16f, 15.5f); l(12f, 19f); l(12f, 5f); l(16f, 8.5f); l(7.5f, 16f) }, color, style = stroke)
+                if (fill != null) drawCircle(fill, 9.5f * u, p(12f, 12f))
+                drawCircle(color, 9.5f * u, p(12f, 12f), style = stroke)
+                drawPath(path { m(8.5f, 9f); l(15f, 14.5f); l(12f, 17f); l(12f, 7f); l(15f, 9.5f); l(8.5f, 15f) }, color, style = Stroke(w * 0.85f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             Glyph.Search -> {
                 drawLine(color, p(15f, 15f), p(20.5f, 20.5f), w * 1.3f, StrokeCap.Round)

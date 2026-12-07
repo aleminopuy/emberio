@@ -1,5 +1,10 @@
 package app.emberio.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -42,7 +47,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
-/** A menu section's title, as Pebble's menus head their sections. */
+/** A menu section's title, as Pebble's menus head their sections, with room above to set it apart. */
 @Composable
 fun SectionHeader(text: String) {
     val c = LocalEmberioColors.current
@@ -50,8 +55,31 @@ fun SectionHeader(text: String) {
         text,
         style = PebbleType.Section,
         color = c.ink,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 2.dp),
     )
+}
+
+/** Working on it: the action bar's three dots, lighting up in turn, instead of a spinner. */
+@Composable
+fun PebbleDots(color: Color) {
+    val t by rememberInfiniteTransition(label = "dots").animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing)),
+        label = "dot",
+    )
+    Canvas(Modifier.padding(start = 12.dp).size(width = 30.dp, height = 24.dp)) {
+        val d = 6.dp.toPx()
+        for (i in 0..2) {
+            val lit = t.toInt() == i
+            val cx = d / 2 + i * (size.width - d) / 2
+            drawRect(
+                color.copy(alpha = if (lit) 1f else 0.35f),
+                Offset(cx - d / 2, size.height / 2 - d / 2),
+                Size(d, d),
+            )
+        }
+    }
 }
 
 /** What a row shows on its right. */
@@ -127,13 +155,18 @@ fun MenuRow(
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = PebbleType.RowTitle, color = fg)
-            if (subtitle != null) Text(subtitle, style = PebbleType.RowSubtitle, color = fg)
+            if (subtitle != null) {
+                // White on coral needs bold to read well; only rows that stay coral get it, so a
+                // press doesn't reflow the row.
+                val steady = highlighted && enabled && onClick != null
+                Text(subtitle, style = if (steady) PebbleType.RowSubtitle.copy(fontWeight = FontWeight.Bold) else PebbleType.RowSubtitle, color = fg)
+            }
         }
         when (trailing) {
             Trailing.None -> Unit
             is Trailing.Radio -> RadioMark(trailing.selected, fg)
             is Trailing.Check -> CheckMark(trailing.checked, fg)
-            Trailing.Busy -> CircularProgressIndicator(Modifier.size(24.dp), color = fg, strokeWidth = 3.dp)
+            Trailing.Busy -> PebbleDots(fg)
             is Trailing.Value -> Text(trailing.text, style = PebbleType.RowTitle, color = fg)
         }
     }

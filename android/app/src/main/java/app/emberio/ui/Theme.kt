@@ -117,11 +117,11 @@ object PebbleType {
     /** "Heating to 140°F". */
     val Line = TextStyle(fontFamily = Condensed, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp)
 
-    /** "58 min left". */
-    val Small = TextStyle(fontFamily = Condensed, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 24.sp)
+    /** "58 min left". Bold: white on the state colours needs it to read well. */
+    val Small = TextStyle(fontFamily = Condensed, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp)
 
     /** Menu section header: "Temperature". */
-    val Section = TextStyle(fontFamily = Condensed, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp)
+    val Section = TextStyle(fontFamily = Condensed, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp)
 
     /** Menu row title: "Latte". */
     val RowTitle = TextStyle(fontFamily = Condensed, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 26.sp)
