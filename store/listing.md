@@ -61,6 +61,12 @@ Unofficial. Not made by, or affiliated with, Ember Technologies.
 Open source (MIT): https://github.com/aleminopuy/emberio
 ```
 
+## Release notes (1.4.0)
+
+```
+• The Android app looks like Emberio on your watch: the mug's state colour, the big temperature and the + … − action bar on top, Pebble-style menus below, and drawings to match the icon
+```
+
 ## Release notes (1.3.0)
 
 ```
