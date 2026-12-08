@@ -146,7 +146,24 @@ static void prv_draw_big_temp(GContext *ctx, GRect box, int16_t tenths, GColor c
   }
 }
 
-static void prv_draw_label(GContext *ctx, GRect box, const char *text, GColor bg, GColor fg) {
+// The state label ("HEATING"), led by a small mug filled to the drink's level when step >= 0:
+// both describe the drink, and the battery line below keeps its number to itself.
+static void prv_draw_label(GContext *ctx, GRect box, const char *text, GColor bg, GColor fg, int step) {
+  if (step >= 0) {
+    int16_t mug_w = UI_LARGE ? 20 : 15;
+    int16_t mug_h = UI_LARGE ? 19 : 14;
+    int16_t mug_gap = UI_LARGE ? 8 : 6;
+    int16_t pad = PBL_IF_BW_ELSE(6, 0);  // the black-and-white pill's padding
+    GSize size = graphics_text_layout_get_content_size(text, ui_font_label(), box,
+                                                       GTextOverflowModeTrailingEllipsis,
+                                                       GTextAlignmentCenter);
+    int16_t group = mug_w + mug_gap + size.w + pad * 2;
+    int16_t left = box.origin.x + (box.size.w - group) / 2;
+    ui_draw_mug_glyph(ctx, GRect(left, box.origin.y + (box.size.h - mug_h) / 2 + 1, mug_w, mug_h), fg,
+                      step);
+    box.origin.x = left + mug_w + mug_gap;
+    box.size.w = size.w + pad * 2 + 2;
+  }
 #if defined(PBL_BW)
   // On black-and-white screens the state gets an inverted pill so it stands out.
   GSize size = graphics_text_layout_get_content_size(text, ui_font_label(), box,
@@ -218,19 +235,9 @@ static void prv_draw_battery_row(GContext *ctx, GRect box, GColor fg) {
   int16_t glyph_w = UI_LARGE ? 30 : 22;
   int16_t glyph_h = UI_LARGE ? 15 : 11;
   int16_t gap = 5;
-  // How full the mug is, as a small mug before the battery, when the phone has said.
-  int step = state_drink_step();
-  int16_t mug_w = UI_LARGE ? 20 : 15;
-  int16_t mug_h = UI_LARGE ? 19 : 14;
-  int16_t mug_gap = UI_LARGE ? 12 : 8;
-  int16_t total = glyph_w + gap + text_size.w + (step >= 0 ? mug_w + mug_gap : 0);
+  int16_t total = glyph_w + gap + text_size.w;
   int16_t x = box.origin.x + (box.size.w - total) / 2;
   int16_t glyph_y = box.origin.y + (box.size.h - glyph_h) / 2 + (UI_LARGE ? 3 : 2);
-  if (step >= 0) {
-    int16_t mug_y = glyph_y + glyph_h - mug_h + 1;
-    ui_draw_mug_glyph(ctx, GRect(x, mug_y, mug_w, mug_h), fg, step);
-    x += mug_w + mug_gap;
-  }
   ui_draw_battery(ctx, GRect(x, glyph_y, glyph_w, glyph_h), fg,
                   s->battery == BATTERY_UNKNOWN ? -1 : s->battery, s->charging);
   graphics_context_set_text_color(ctx, fg);
@@ -257,7 +264,7 @@ static void prv_draw_message(GContext *ctx, GRect bounds, GColor fg) {
   ui_draw_mug(ctx, GRect(bounds.origin.x + (bounds.size.w - mug_w) / 2 + mug_w / 10, y, mug_w, mug_h),
               fg, fg, 0);
   y += mug_h + 10;
-  prv_draw_label(ctx, GRect(bounds.origin.x, y, bounds.size.w, label_h), title, ui_state_color(), fg);
+  prv_draw_label(ctx, GRect(bounds.origin.x, y, bounds.size.w, label_h), title, ui_state_color(), fg, -1);
   y += label_h;
   hint_box.origin.y = y - 2;
   hint_box.size.h = hint_size.h + 4;
@@ -320,7 +327,7 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
 
   // State label
   prv_draw_label(ctx, GRect(bounds.origin.x, y, bounds.size.w, label_h), live ? state_liquid_label() : title,
-                 bg, fg);
+                 bg, fg, state_drink_step());
   y += label_h;
 
   // Temperature
