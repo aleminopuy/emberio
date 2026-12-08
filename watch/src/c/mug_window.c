@@ -146,7 +146,24 @@ static void prv_draw_big_temp(GContext *ctx, GRect box, int16_t tenths, GColor c
   }
 }
 
-static void prv_draw_label(GContext *ctx, GRect box, const char *text, GColor bg, GColor fg) {
+// The state label ("HEATING"), led by a small mug filled to the drink's level when step >= 0:
+// both describe the drink, and the battery line below keeps its number to itself.
+static void prv_draw_label(GContext *ctx, GRect box, const char *text, GColor bg, GColor fg, int step) {
+  if (step >= 0) {
+    int16_t mug_w = UI_LARGE ? 20 : 15;
+    int16_t mug_h = UI_LARGE ? 19 : 14;
+    int16_t mug_gap = UI_LARGE ? 8 : 6;
+    int16_t pad = PBL_IF_BW_ELSE(6, 0);  // the black-and-white pill's padding
+    GSize size = graphics_text_layout_get_content_size(text, ui_font_label(), box,
+                                                       GTextOverflowModeTrailingEllipsis,
+                                                       GTextAlignmentCenter);
+    int16_t group = mug_w + mug_gap + size.w + pad * 2;
+    int16_t left = box.origin.x + (box.size.w - group) / 2;
+    ui_draw_mug_glyph(ctx, GRect(left, box.origin.y + (box.size.h - mug_h) / 2 + 1, mug_w, mug_h), fg,
+                      step);
+    box.origin.x = left + mug_w + mug_gap;
+    box.size.w = size.w + pad * 2 + 2;
+  }
 #if defined(PBL_BW)
   // On black-and-white screens the state gets an inverted pill so it stands out.
   GSize size = graphics_text_layout_get_content_size(text, ui_font_label(), box,
@@ -233,8 +250,9 @@ static void prv_draw_message(GContext *ctx, GRect bounds, GColor fg) {
   const char *hint;
   prv_status_text(&title, &hint);
 
-  int16_t mug_w = UI_LARGE ? 54 : 40;
   int16_t mug_h = UI_LARGE ? 44 : 32;
+  int16_t mug_w = mug_h * 5 / 4;
+  int16_t body_w = mug_w * 13 / 18;  // the body is centred; the handle sticks out to the right
   int16_t label_h = UI_LARGE ? 24 : 20;
   int16_t hint_w = bounds.size.w - PBL_IF_ROUND_ELSE(UI_LARGE ? 44 : 28, 16);
   GRect hint_box = GRect(bounds.origin.x + (bounds.size.w - hint_w) / 2, 0, hint_w, 200);
@@ -244,10 +262,10 @@ static void prv_draw_message(GContext *ctx, GRect bounds, GColor fg) {
   int16_t total = mug_h + 10 + label_h + hint_size.h;
   int16_t y = bounds.origin.y + (bounds.size.h - total) / 2;
 
-  ui_draw_mug(ctx, GRect(bounds.origin.x + (bounds.size.w - mug_w) / 2 + mug_w / 10, y, mug_w, mug_h),
-              fg, fg, 0);
+  ui_draw_mug(ctx, GRect(bounds.origin.x + (bounds.size.w - body_w) / 2, y, mug_w, mug_h), fg,
+              ui_state_color());
   y += mug_h + 10;
-  prv_draw_label(ctx, GRect(bounds.origin.x, y, bounds.size.w, label_h), title, ui_state_color(), fg);
+  prv_draw_label(ctx, GRect(bounds.origin.x, y, bounds.size.w, label_h), title, ui_state_color(), fg, -1);
   y += label_h;
   hint_box.origin.y = y - 2;
   hint_box.size.h = hint_size.h + 4;
@@ -310,7 +328,7 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
 
   // State label
   prv_draw_label(ctx, GRect(bounds.origin.x, y, bounds.size.w, label_h), live ? state_liquid_label() : title,
-                 bg, fg);
+                 bg, fg, state_drink_step());
   y += label_h;
 
   // Temperature

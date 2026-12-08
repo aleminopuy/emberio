@@ -43,6 +43,7 @@ Ember mug ──Bluetooth LE──▶ Emberio (Android) ──PebbleKit──▶
 - The drink's temperature, big, on a background that shows what the mug is doing:
   orange heating, blue cooling, green when it's perfect.
 - Target temperature, battery percentage, and minutes of heat left (or time to full on the coaster).
+- How full the mug is: a small mug by the state, filled to the drink's level.
 - **Up / Down** change the target (1 °F or 0.5 °C a press; hold to go faster). It's sent when you
   stop pressing.
 - **Select** opens a menu: Latte, Coffee and Tea presets, heater on/off, alert settings and units.

@@ -63,4 +63,6 @@ listing the source of truth and overwrite this one.
 ## Taking new screenshots
 
 With the Pebble SDK installed: `watch/tools/store-screenshots.sh` (about 10 minutes; it runs
-every emulator), then `python3 store/make_art.py` to redraw the icons and the banner.
+every emulator), then `python3 store/make_art.py` to redraw the icons and the banner. For the
+README's pictures, `watch/tools/screenshots.sh` (the same 10 minutes, into `docs/screenshots/`),
+then `python3 watch/tools/readme_images.py`.

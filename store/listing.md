@@ -61,6 +61,16 @@ Unofficial. Not made by, or affiliated with, Ember Technologies.
 Open source (MIT): https://github.com/aleminopuy/emberio
 ```
 
+## Release notes (1.4.0)
+
+```
+• The watch shows how full your mug is: a small mug next to "HEATING", filled to the drink's level
+• The Android app looks like Emberio on your watch: the mug's state colour, the big temperature and the + … − action bar on top, Pebble-style menus below, and drawings to match the icon
+• In the app, hold + or − to change the temperature faster, and tap … for the presets, as on the watch
+• While your mug sleeps, the app shows its last reading
+• The app shows how full your mug is, with a little drawing of it
+```
+
 ## Release notes (1.3.0)
 
 ```

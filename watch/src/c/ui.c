@@ -64,34 +64,66 @@ int16_t ui_draw_text(GContext *ctx, const char *text, GFont font, GRect box, GTe
   return size.h;
 }
 
-void ui_draw_mug(GContext *ctx, GRect box, GColor stroke, GColor liquid, int fill_percent) {
-  // Body takes ~70% of the width; the handle the rest.
-  int16_t body_w = box.size.w * 7 / 10;
-  int16_t stroke_w = box.size.w >= 60 ? 4 : 3;
-  GRect body = GRect(box.origin.x, box.origin.y, body_w, box.size.h);
-  int16_t handle_h = box.size.h / 2;
-  GRect handle = GRect(box.origin.x + body_w - stroke_w, box.origin.y + box.size.h / 5,
-                       box.size.w - body_w + stroke_w, handle_h);
-
-  graphics_context_set_stroke_color(ctx, stroke);
-  graphics_context_set_fill_color(ctx, stroke);
-  graphics_context_set_stroke_width(ctx, stroke_w);
-
-  // Handle: an outlined rounded rect, half hidden behind the body.
-  graphics_draw_round_rect(ctx, handle, handle.size.h / 3);
-
-  // Liquid.
-  if (fill_percent > 0) {
-    int16_t inner_h = body.size.h - stroke_w * 2;
-    int16_t liquid_h = inner_h * (fill_percent > 100 ? 100 : fill_percent) / 100;
-    GRect fill = GRect(body.origin.x + stroke_w, body.origin.y + stroke_w + inner_h - liquid_h,
-                       body.size.w - stroke_w * 2, liquid_h);
-    graphics_context_set_fill_color(ctx, liquid);
-    graphics_fill_rect(ctx, fill, stroke_w, GCornersBottom);
+void ui_draw_mug(GContext *ctx, GRect box, GColor line, GColor body) {
+  // The app icon's mug, without the steam: a body with a square rim and a rounded base, and a
+  // handle loop whose inner end is hidden behind the body. Drawn as filled shapes (outer in the
+  // line colour, inner in the body colour) so the lines stay even on every platform.
+  int16_t w = box.size.w;
+  int16_t h = box.size.h;
+  int16_t t = h >= 40 ? 4 : 3;
+  int16_t body_w = w * 13 / 18;
+  GRect handle = GRect(box.origin.x + w * 7 / 12, box.origin.y + h * 19 / 100, w - w * 7 / 12,
+                       h * 57 / 100);
+  int16_t handle_r = handle.size.h * 3 / 8;
+  if (handle_r > 8) {
+    handle_r = 8;  // the most graphics_fill_rect rounds
   }
+  int16_t body_r = h / 6 > 8 ? 8 : h / 6;
+  GRect body_rect = GRect(box.origin.x, box.origin.y, body_w, h);
 
-  graphics_context_set_stroke_color(ctx, stroke);
-  graphics_draw_round_rect(ctx, body, stroke_w + 2);
+  graphics_context_set_fill_color(ctx, line);
+  graphics_fill_rect(ctx, handle, handle_r, GCornersAll);
+  graphics_context_set_fill_color(ctx, body);
+  graphics_fill_rect(ctx, grect_inset(handle, GEdgeInsets(t)), handle_r - t, GCornersAll);
+
+  graphics_context_set_fill_color(ctx, line);
+  graphics_fill_rect(ctx, body_rect, body_r, GCornersBottom);
+  graphics_context_set_fill_color(ctx, body);
+  graphics_fill_rect(ctx, grect_inset(body_rect, GEdgeInsets(t)), body_r - t > 0 ? body_r - t : 0,
+                     GCornersBottom);
+}
+
+void ui_draw_mug_glyph(GContext *ctx, GRect box, GColor stroke, int step) {
+  // ui_draw_mug's shape at the battery glyph's line weight, filled to the drink's level.
+  int16_t w = box.size.w >= 18 ? 2 : 1;
+  int16_t body_w = box.size.w * 7 / 10;
+  GColor bg = ui_state_color();
+  GRect body = GRect(box.origin.x, box.origin.y, body_w, box.size.h);
+  GRect handle = GRect(box.origin.x + body_w - w - 2, box.origin.y + box.size.h / 5,
+                       box.size.w - body_w + w + 2, box.size.h * 9 / 20);
+  int16_t handle_r = handle.size.h / 3;
+  int16_t body_r = w + 1;
+
+  graphics_context_set_fill_color(ctx, stroke);
+  graphics_fill_rect(ctx, handle, handle_r, GCornersAll);
+  graphics_context_set_fill_color(ctx, bg);
+  graphics_fill_rect(ctx, grect_inset(handle, GEdgeInsets(w)), handle_r - w > 0 ? handle_r - w : 0,
+                     GCornersAll);
+
+  graphics_context_set_fill_color(ctx, stroke);
+  graphics_fill_rect(ctx, body, body_r, GCornersBottom);
+  graphics_context_set_fill_color(ctx, bg);
+  graphics_fill_rect(ctx, grect_inset(body, GEdgeInsets(w)), body_r - w, GCornersBottom);
+
+  if (step > 0) {
+    int16_t inner_h = body.size.h - (w + 1) * 2;
+    int16_t liquid_h = inner_h * (step > 4 ? 4 : step) / 4;
+    graphics_context_set_fill_color(ctx, stroke);
+    graphics_fill_rect(ctx,
+                       GRect(body.origin.x + w + 1, body.origin.y + w + 1 + inner_h - liquid_h,
+                             body.size.w - (w + 1) * 2, liquid_h),
+                       0, GCornerNone);
+  }
 }
 
 void ui_draw_battery(GContext *ctx, GRect box, GColor stroke, int percent, bool charging) {

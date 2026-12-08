@@ -36,6 +36,7 @@ typedef enum {
 
 #define TEMP_UNKNOWN INT16_MIN
 #define BATTERY_UNKNOWN 255
+#define LEVEL_UNKNOWN 255
 #define MINUTES_UNKNOWN (-1)
 
 // Temperatures are tenths of a degree in the display unit the phone chose (UNIT).
@@ -47,7 +48,7 @@ typedef struct {
   uint8_t liquid;         // LiquidState
   uint8_t battery;        // percent, BATTERY_UNKNOWN if not known
   uint8_t charging;       // on the charging coaster
-  uint8_t level;          // liquid level, percent
+  uint8_t level;          // liquid level, percent, LEVEL_UNKNOWN if not known
   uint8_t alert_battery;  // low battery alert threshold in percent, 0 = off
   uint8_t alert_ready;    // notify when the drink reaches the target
   uint8_t unit_pref;      // UnitPref
@@ -69,6 +70,10 @@ bool state_is_live(void);
 void state_set_live(bool live);
 // True when we have readings at all (live or cached).
 bool state_has_readings(void);
+
+// How full the mug is, in the steps its rough level sensor can tell apart: 0 empty to 4 full,
+// -1 if not known.
+int state_drink_step(void);
 
 int16_t state_temp_min(void);
 int16_t state_temp_max(void);
