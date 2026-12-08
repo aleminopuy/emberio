@@ -250,8 +250,9 @@ static void prv_draw_message(GContext *ctx, GRect bounds, GColor fg) {
   const char *hint;
   prv_status_text(&title, &hint);
 
-  int16_t mug_w = UI_LARGE ? 54 : 40;
   int16_t mug_h = UI_LARGE ? 44 : 32;
+  int16_t mug_w = mug_h * 5 / 4;
+  int16_t body_w = mug_w * 13 / 18;  // the body is centred; the handle sticks out to the right
   int16_t label_h = UI_LARGE ? 24 : 20;
   int16_t hint_w = bounds.size.w - PBL_IF_ROUND_ELSE(UI_LARGE ? 44 : 28, 16);
   GRect hint_box = GRect(bounds.origin.x + (bounds.size.w - hint_w) / 2, 0, hint_w, 200);
@@ -261,8 +262,8 @@ static void prv_draw_message(GContext *ctx, GRect bounds, GColor fg) {
   int16_t total = mug_h + 10 + label_h + hint_size.h;
   int16_t y = bounds.origin.y + (bounds.size.h - total) / 2;
 
-  ui_draw_mug(ctx, GRect(bounds.origin.x + (bounds.size.w - mug_w) / 2 + mug_w / 10, y, mug_w, mug_h),
-              fg, fg, 0);
+  ui_draw_mug(ctx, GRect(bounds.origin.x + (bounds.size.w - body_w) / 2, y, mug_w, mug_h), fg,
+              ui_state_color());
   y += mug_h + 10;
   prv_draw_label(ctx, GRect(bounds.origin.x, y, bounds.size.w, label_h), title, ui_state_color(), fg, -1);
   y += label_h;
